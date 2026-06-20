@@ -1,0 +1,32 @@
+name: End-to-End Tests (Kane CLI)
+# Re-verifies the committed end-to-end tests in a real browser via Kane CLI on
+# every push and pull request. Requires repo secrets LT_USERNAME and
+# LT_ACCESS_KEY (Settings -> Secrets and variables -> Actions).
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  kane:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Kane CLI
+        run: npm install -g @testmuai/kane-cli
+      - name: Replay verified tests
+        env:
+          LT_USERNAME: ${{ secrets.LT_USERNAME }}
+          LT_ACCESS_KEY: ${{ secrets.LT_ACCESS_KEY }}
+        run: |
+          fail=0
+          while IFS= read -r -d '' t; do
+            echo "::group::$t"
+            kane-cli testmd run "$t" --username "$LT_USERNAME" --access-key "$LT_ACCESS_KEY" || fail=1
+            echo "::endgroup::"
+          done < <(find tests/e2e -name '*.md' ! -name 'README.md' ! -name 'COVERAGE.md' -print0)
+          exit $fail
